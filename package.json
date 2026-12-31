@@ -3,11 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "seed": "node src/scripts/seed.js",
-    "check": "node --check src/index.js && find src -name '*.js' -print0 | xargs -0 -n1 node --check"
+    "check": "node -e \"const fs=require('node:fs');const cp=require('node:child_process');const walk=(d)=>fs.readdirSync(d,{withFileTypes:true}).flatMap((e)=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);let failed=false;for(const f of walk('src'))if(f.endsWith('.js')){const r=cp.spawnSync(process.execPath,['--check',f],{stdio:'inherit'});if(r.status!==0)failed=true;}process.exit(failed?1:0);\""
   },
   "dependencies": {
     "@better-auth/mongo-adapter": "^1.3.4",

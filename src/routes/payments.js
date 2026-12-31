@@ -11,7 +11,10 @@ const getGatewayRoot = () => (process.env.SSLCOMMERZ_SANDBOX === 'false'
   ? 'https://securepay.sslcommerz.com'
   : 'https://sandbox.sslcommerz.com');
 const getApiRoot = () => `${(process.env.BETTER_AUTH_URL || 'http://localhost:5000').replace(/\/$/, '')}/api/payments`;
-const getClientRoot = () => (process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/$/, '');
+const getClientRoot = () => String(process.env.CLIENT_URL || 'http://localhost:3000')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/$/, ''))
+  .find(Boolean) || 'http://localhost:3000';
 const configured = () => Boolean(process.env.SSLCOMMERZ_STORE_ID?.trim() && process.env.SSLCOMMERZ_STORE_PASSWORD?.trim());
 const amountMatches = (expected, received) => Number.isFinite(Number(received)) && Math.abs(Number(expected) - Number(received)) < 0.01;
 
