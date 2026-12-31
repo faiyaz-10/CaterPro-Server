@@ -2,8 +2,18 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { db } from '../config/database.js';
 import { userIdFilter } from '../utils/user-query.js';
 
-const authBase = process.env.BETTER_AUTH_URL || 'http://localhost:5000';
-const jwks = createRemoteJWKSet(new URL(`${authBase.replace(/\/$/, '')}/api/auth/jwks`));
+let cachedJwksUrl = '';
+let cachedJwks = null;
+
+function getJwks() {
+  const authBase = (process.env.BETTER_AUTH_URL || 'http://localhost:5000').trim().replace(/\/$/, '');
+  const jwksUrl = `${authBase}/api/auth/jwks`;
+  if (!cachedJwks || cachedJwksUrl !== jwksUrl) {
+    cachedJwksUrl = jwksUrl;
+    cachedJwks = createRemoteJWKSet(new URL(jwksUrl));
+  }
+  return cachedJwks;
+}
 
 function asId(value) {
   if (!value) return '';
@@ -16,7 +26,7 @@ export async function authenticate(req, res, next) {
     const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : null;
     if (!token) return res.status(401).json({ message: 'Please sign in to continue.' });
 
-    const { payload } = await jwtVerify(token, jwks, { algorithms: ['EdDSA', 'ES256', 'RS256'] });
+    const { payload } = await jwtVerify(token, getJwks(), { algorithms: ['EdDSA', 'ES256', 'RS256'] });
     const userId = asId(payload.sub || payload.id);
     if (!userId) return res.status(401).json({ message: 'Your session token is invalid.' });
 

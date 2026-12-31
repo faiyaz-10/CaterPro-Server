@@ -3,15 +3,19 @@ import { mongodbAdapter } from '@better-auth/mongo-adapter';
 import { jwt } from 'better-auth/plugins';
 import { db } from '../config/database.js';
 
-const clientUrl = (process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/$/, '');
-const authBaseUrl = (process.env.BETTER_AUTH_URL || 'http://localhost:5000').replace(/\/$/, '');
-const googleClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
-const googleClientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+const configuredClients = String(process.env.CLIENT_URL || '')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/$/, ''))
+  .filter(Boolean);
 
 const trustedOrigins = [...new Set([
-  clientUrl,
-  'http://localhost:3000',
+  ...configuredClients,
+  ...(process.env.NODE_ENV !== 'production' ? ['http://localhost:3000'] : []),
 ].filter(Boolean))];
+
+const authBaseUrl = (process.env.BETTER_AUTH_URL || 'http://localhost:5000').trim().replace(/\/$/, '');
+const googleClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+const googleClientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
 
 export const auth = betterAuth({
   appName: 'CaterPro',

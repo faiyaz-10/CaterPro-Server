@@ -30,7 +30,10 @@ router.post('/', authenticate, allowRoles('admin'), async (req, res, next) => {
     const doc = { _id: newId(), name, slug: slugify(name), description, image, active: true, createdAt: new Date() };
     await db.collection('categories').insertOne(doc);
     res.status(201).json({ item: cleanDoc(doc), message: 'Category created.' });
-  } catch (error) { next(error); }
+  } catch (error) {
+    if (error?.code === 11000) return res.status(409).json({ message: 'A category with this name already exists.' });
+    next(error);
+  }
 });
 router.patch('/:id', authenticate, allowRoles('admin'), async (req, res, next) => {
   try {
@@ -44,7 +47,10 @@ router.patch('/:id', authenticate, allowRoles('admin'), async (req, res, next) =
     const result = await db.collection('categories').updateOne({ _id: req.params.id }, { $set: fields });
     if (!result.matchedCount) return res.status(404).json({ message: 'Category not found.' });
     res.json({ message: 'Category updated.' });
-  } catch (error) { next(error); }
+  } catch (error) {
+    if (error?.code === 11000) return res.status(409).json({ message: 'A category with this name already exists.' });
+    next(error);
+  }
 });
 router.delete('/:id', authenticate, allowRoles('admin'), async (req, res, next) => {
   try {
