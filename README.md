@@ -145,7 +145,7 @@ pending -> confirmed -> preparation -> in_progress -> completed
 | MongoDB | Driver `^6.12.0` | Primary application database |
 | MongoDB Native Driver | `^6.12.0` | Direct collection queries and aggregation |
 
-MongoDB indexes are created at startup through `ensureIndexes()`.
+MongoDB indexes are created through `ensureIndexes()`. The local server initializes them before listening; on Vercel, the first API request (or health check) initializes them. The MongoDB client and index promise are cached per warm process, so later calls reuse the connection and do not recreate indexes.
 
 ### Authentication and Security
 
@@ -716,6 +716,33 @@ The `check` script uses Unix `find` and `xargs` commands. On native Windows Powe
 The backend stores payment secrets only in environment variables and validates all payment callbacks server-side.
 
 ## Deployment
+
+### Vercel
+
+Import the repository as a Vercel project with `server/` as its **Root Directory** and the **Express** Framework Preset. Vercel natively detects the Express app exported from `src/app.js`; do not add an `api/index.js` wrapper or a catch-all rewrite. The app's `/api/...` paths are routed directly to Express. `src/index.js` remains the local `npm start` entrypoint.
+
+Leave the Build Command, Install Command, and Output Directory at their Vercel defaults. `package.json` sets the supported Node.js minimum to 22. Set the environment variables below in the Vercel project (Production, Preview, and Development as appropriate).
+
+Required for a production API:
+
+- `NODE_ENV=production`
+- `CLIENT_URL` = exact frontend HTTPS origin; comma-separate additional allowed origins, with no trailing slash.
+- `BETTER_AUTH_URL` = public backend HTTPS origin, with no trailing slash.
+- `BETTER_AUTH_SECRET` = private random secret of at least 32 characters.
+- `MONGODB_URI` = private MongoDB connection string.
+- `MONGODB_DB_NAME` = database name (recommended; defaults to the URI's database if omitted).
+
+Optional integrations:
+
+- Google sign-in requires both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; register `https://<backend-domain>/api/auth/callback/google` as an authorized redirect URI.
+- SSLCommerz payments require `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD`; set `SSLCOMMERZ_SANDBOX=true` until live access is approved. Its success, fail, cancel, and IPN endpoints are under `/api/payments/`.
+- `GEMINI_API_KEY` enables Gemini replies. Without it, the assistant uses its existing fallback matcher. `GEMINI_MODEL` is optional.
+
+Configure the separate frontend project's `NEXT_PUBLIC_API_URL` as `https://<backend-domain>/api`. `NEXT_PUBLIC_SITE_URL` is currently not read by the frontend. Never put private server secrets in the frontend project or expose them through `NEXT_PUBLIC_` variables.
+
+MongoDB calls to `ensureIndexes()` are safe to repeat within a warm instance: the cached promise shares the initial index creation, and clears after failure so a later request can retry. In Vercel, normal API requests and the health handler both ensure initialization before continuing.
+
+### Other Node.js hosts
 
 Deploy the backend as a Node.js ES-module service.
 
