@@ -59,22 +59,23 @@ const app = express();
 app.set('trust proxy', 1);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
+// SSLCommerz redirects browsers via cross-site POST forms from sandbox/securepay.sslcommerz.com.
+// Skip credentialed CORS origin enforcement solely on those server-verified callback paths.
+// Keep CORS before DB initialization so OPTIONS preflights answer immediately and DB errors retain CORS headers.
+app.use((req, res, next) => {
+  if (req.method === 'POST' && gatewayCallbackPaths.has(req.path)) return next();
+  return corsMiddleware(req, res, next);
+});
+
 // Ensure MongoDB connection and indexes exist on serverless cold starts (cached per warm instance).
 app.use(async (req, res, next) => {
-  if (req.path === '/api/health') return next();
+  if (req.path === '/api/health' || req.method === 'OPTIONS') return next();
   try {
     await ensureIndexes();
     next();
   } catch (error) {
     next(error);
   }
-});
-
-// SSLCommerz redirects browsers via cross-site POST forms from sandbox/securepay.sslcommerz.com.
-// Skip credentialed CORS origin enforcement solely on those server-verified callback paths.
-app.use((req, res, next) => {
-  if (req.method === 'POST' && gatewayCallbackPaths.has(req.path)) return next();
-  return corsMiddleware(req, res, next);
 });
 
 // Better Auth must own the request stream before Express body parsing.
